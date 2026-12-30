@@ -32,6 +32,7 @@ button{cursor:pointer}
 fieldset{border:0}fieldset:disabled{opacity:.55}
 fieldset:disabled .drop,fieldset:disabled .drop input,fieldset:disabled button{cursor:not-allowed}
 .lock{background:#fff4d6;border-radius:8px;padding:12px;margin-bottom:16px;font-size:12px;line-height:1.6}.lock .pri{margin:8px 0 0}
+.chk{display:flex;align-items:center;gap:8px;margin:0;cursor:pointer;font-size:13px;color:#252525}.chk input{width:16px;height:16px;accent-color:#252525}
 .r.off{opacity:.45}
 .actions{padding:10px 12px;display:grid;gap:6px;border-top:1px solid #333}
 .side{background:#fff;border-right:1px solid #e5e5e3;display:flex;flex-direction:column;overflow:hidden}
@@ -113,8 +114,7 @@ canvas.post{box-shadow:0 2px 12px rgba(0,0,0,.12)}
       <p class="note" id="panNote" hidden>這個方向沒有多餘的畫面，先放大才能移動。</p>
     </div>
     <div class="sec"><h2>陰影漸層</h2>
-      <div class="r" data-r="gradA" data-min="0" data-max="100" data-step="1">濃度 %</div>
-      <div class="r" data-r="gradY" data-min="0" data-max="90" data-step="1">起點高度 %</div>
+      <label class="chk"><input type="checkbox" id="topOn" data-k="topOn">上方也加漸層（照片上緣偏亮時用）</label>
     </div>
     <div class="sec"><h2>分數與菱形</h2>
       <div class="dia" id="dia"></div>
@@ -225,9 +225,12 @@ function drawCard(d,img,s,forExport){
   else{c.fillStyle='#8b8b89';c.fillRect(0,0,CW,CH);
     if(!forExport){c.fillStyle='#fff';c.font=`400 34px ${SANS}`;c.textAlign='center';c.fillText('左邊放入照片',CW/2,620);c.textAlign='left';}}
   // 陰影漸層
-  const g=c.createLinearGradient(0,CH*d.gradY/100,0,CH);
-  g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,`rgba(0,0,0,${d.gradA/100})`);
+  const g=c.createLinearGradient(0,CH/2,0,CH); // 固定跟 AI 原稿一樣：從一半開始、到底全黑
+  g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'#000');
   c.fillStyle=g;c.fillRect(0,0,CW,CH);
+  if(d.topOn){ // 上方漸層：從內框上緣開始，高度是下方（半張卡）的 1/3
+    const y=HOLE.y,h=CH/2/3,u=c.createLinearGradient(0,y,0,y+h);
+    u.addColorStop(0,'rgba(0,0,0,.7)');u.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=u;c.fillRect(0,0,CW,y+h);}
   // 外框
   shadow(5,5,.4);c.fillStyle='#353535';c.fill(P.frame,'evenodd');noShadow();
   c.restore();
@@ -324,11 +327,12 @@ function place(){ // 自然擺放：1.2°～4.2°，左右都可能，避開最�
   return{angle:a,cx:j(18),cy:j(16)};
 }
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
-const RANGE={zoom:[100,300],px:[-2000,2000],py:[-2000,2000],gradA:[0,100],gradY:[0,90],score:[0,10],angle:[-10,10],size:[50,100],cx:[-300,300],cy:[-300,300],drop:[0,100]};
+const RANGE={zoom:[100,300],px:[-2000,2000],py:[-2000,2000],score:[0,10],angle:[-10,10],size:[50,100],cx:[-300,300],cy:[-300,300],drop:[0,100]};
 const fix=(k,v)=>{const [a,b]=RANGE[k];v=Math.max(a,Math.min(b,v));return k==='score'?Math.round(v*10)/10:v;};
 const lastAuthor=()=>(S.cur!=='sample'&&cur()?.d.author)||S.projects[0]?.d.author||'';
-const blank=()=>({photo:null,zoom:100,px:0,py:0,gradA:100,gradY:50,score:8,diaMode:'floor',name:'',type:'',addr:'',author:lastAuthor(),line:'',size:80,drop:45,...place()});
-const SAMPLE_P={id:'sample',d:{photo:null,zoom:104.05,px:19.9,py:-.86,gradA:100,gradY:50,score:8,diaMode:'floor',name:'純平洋食',type:'洋食屋',addr:'北海道上川郡美瑛町本町 4 丁目 4-10',author:'朱昱丞',line:'開門前一定要提前來排隊才不會久候',size:80,drop:45,angle:-3,cx:6,cy:-6}};
+const TOP={topOn:false};
+const blank=()=>({...TOP,photo:null,zoom:100,px:0,py:0,score:8,diaMode:'floor',name:'',type:'',addr:'',author:lastAuthor(),line:'',size:80,drop:45,...place()});
+const SAMPLE_P={id:'sample',d:{topOn:false,photo:null,zoom:104.05,px:19.9,py:-.86,score:8,diaMode:'floor',name:'純平洋食',type:'洋食屋',addr:'北海道上川郡美瑛町本町 4 丁目 4-10',author:'朱昱丞',line:'開門前一定要提前來排隊才不會久候',size:80,drop:45,angle:-3,cx:6,cy:-6}};
 const cur=()=>S.cur==='sample'?SAMPLE_P:S.projects.find(p=>p.id===S.cur);
 const locked=()=>S.cur==='sample';
 const DB=new Promise(r=>{try{const q=indexedDB.open('patroni-food-card',1);q.onupgradeneeded=()=>q.result.createObjectStore('kv');q.onsuccess=()=>r(q.result);q.onerror=()=>r(null);}catch{r(null);}});
@@ -361,7 +365,7 @@ async function load(){
   if(!s?.projects)return false;
   const ps=[];for(const p of s.projects){const {has,...d}=p.d;
     if(has){d.photo=saved.get(p.id)||await dbGet('photo:'+p.id)||null;if(d.photo)saved.set(p.id,d.photo);}
-    ps.push({id:p.id,d});}
+    ps.push({id:p.id,d:{...TOP,...d}});}
   let bg=s.bg||null;if(s.hasBg){bg=saved.get('bg')||await dbGet('bg')||null;if(bg)saved.set('bg',bg);}
   Object.assign(S,{projects:ps,cur:s.cur,bg,bgColor:s.bgColor==='#dcdad6'?'#f8b500':s.bgColor,bgMode:s.bgMode||(bg?'custom':'default')});
   recent=s.recent||[];if(!cur())S.cur=ps[0]?.id||'sample';return true;
@@ -410,7 +414,7 @@ $$('.r').forEach(r=>{const k=r.dataset.r,l=r.textContent,{min,max,step}=r.datase
 $('#dia').innerHTML=Array.from({length:10},(_,i)=>`<button data-n="${i+1}" aria-label="${i+1} 分"><svg viewBox="0 0 34 48"><path d="M0 24 17 0 34 24 17 48Z"/></svg></button>`).join('');
 function sync(skip){
   const d=cur().d;
-  $$('[data-k]').forEach(e=>{if(e!==skip){const v=d[e.dataset.k];e.value=typeof v==='number'?Math.round(v*100)/100:v;}});
+  $$('[data-k]').forEach(e=>{if(e.type==='checkbox')e.checked=!!d[e.dataset.k];else if(e!==skip){const v=d[e.dataset.k];e.value=typeof v==='number'?Math.round(v*100)/100:v;}});
   $$('#dia button').forEach(b=>b.classList.toggle('on',+b.dataset.n<=Math.floor(+d.score+1e-6)));
 }
 function row(p,label,pin){const e=document.createElement('div');e.className='item'+(p.id===S.cur?' on':'');
@@ -439,7 +443,7 @@ document.addEventListener('input',e=>{
   if(k in RANGE){if(el.value==='')return;const v=+el.value;
     if(el.type==='number'&&(v<+el.min||v>+el.max))return; // 還在打字（例如 180 先打到 1），等離開欄位再處理
     d[k]=fix(k,v);}
-  else d[k]=el.value;
+  else d[k]=el.type==='checkbox'?el.checked:el.value;
   if(['zoom','px','py'].includes(k))clampPhoto(d,imgs.get(S.cur));
   if(k==='name')list();sync(el);render();save();
 });
