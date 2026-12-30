@@ -279,9 +279,10 @@ function drawCard(d,img,s,forExport){
   c.restore();
   // 分數：靠右對齊，10 分時往左長
   c.fillStyle='#fff';
-  const [a,b]=score.toFixed(1).split('.'),sx=931.374-futW(a,146.498)-futW('.'+b,105.479);
+  const SR=951.4; // 分數右緣＝黃色色塊右緣（857.8+93.6）
+  const [a,b]=score.toFixed(1).split('.'),sx=SR-futW(a,146.498)-futW('.'+b,105.479);
   futText(c,'.'+b,futText(c,a,sx,194.445,146.498),194.445,105.479);
-  c.fillRect(sx,206.226,931.374-sx,7.911);
+  c.fillRect(sx,206.226,SR-sx,7.911);
   futText(c,'PT',sx-43.693,214.122,51.369);
   // 餐廳名＋類型膠囊
   const text=(t,x,y,size,w)=>{c.font=`${w} ${size}px ${SANS}`;c.fillText(t,x,y);return c.measureText(t).width;};
