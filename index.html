@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
 <meta name="robots" content="noindex">
 <title>美食推薦卡產生器</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -83,12 +83,31 @@ canvas.post{box-shadow:0 2px 12px rgba(0,0,0,.12)}
  #sampleBox{border:0;padding:8px 0}#sampleBox .item{max-width:none}#list{display:flex;padding:8px 0}.item{flex:none;max-width:180px;margin:0 2px}
  .actions{display:flex;border:0;padding:8px 12px}
 }
+/* 手機：預覽固定在上，下面的欄位自己捲；打字時預覽放大到正在改的位置 */
 @media(max-width:700px){
- body{height:auto;overflow:auto}
- .app{display:flex;flex-direction:column;height:auto}
- .projects{flex-wrap:wrap}#list{order:3;flex:1 0 100%;padding:0 8px 8px}
- .view{order:1;height:62vh;padding:12px}.side{order:2;overflow:visible;border:0}
- input[type=text],input[type=number],select,textarea{font-size:16px}
+ .app{position:fixed;left:0;right:0;top:var(--vt,0px);height:var(--vh,100dvh);display:flex;flex-direction:column}
+ .projects{flex:none;flex-direction:row;flex-wrap:nowrap;align-items:center;overflow-x:auto;scrollbar-width:none;padding:0 8px;gap:4px}
+ .projects::-webkit-scrollbar{display:none}
+ .projects header{flex:none;padding:6px 0}.projects .dark{min-height:40px;font-size:14px}
+ #sampleBox,#list{flex:none;padding:6px 0}#list{overflow:visible}.item{max-width:200px}.item button{font-size:14px;min-height:40px}.item .d{padding:8px 14px}
+ .view{order:1;flex:0 0 42%;padding:8px 12px 10px;gap:8px;position:relative}
+ .bar{flex:none;flex-wrap:nowrap;white-space:nowrap}.seg button{min-height:38px;padding:8px 14px;font-size:13px}
+ #fitWarn{position:absolute;left:12px;right:12px;bottom:10px;z-index:2;white-space:normal;box-shadow:0 2px 8px rgba(0,0,0,.2)}
+ .stage{position:relative;overflow:hidden}
+ .side{order:2;flex:1;min-height:0;border:0}
+ .tabs button{padding:12px 4px 10px;font-size:15px}
+ .pane{padding:16px 16px 40px;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+ .sec h2{font-size:14px}label,.lab,.note,.warn,.lock,.drop,.chk{font-size:14px}
+ input[type=text],input[type=number],select,textarea{font-size:16px;min-height:44px}
+ .r{grid-template-columns:72px 1fr 80px;margin-bottom:4px}.r input[type=range]{height:44px}
+ .dia button{height:48px}.dia svg{height:28px}
+ .chk{min-height:44px}.chk input{width:22px;height:22px}
+ .btn,.pri{min-height:46px;font-size:15px}.suffix{flex-wrap:wrap}.suffix input[type=color]{height:44px!important}
+ [data-pane=output] .actions{padding:0;gap:8px}[data-pane=output] .dark{min-height:46px;font-size:15px;text-align:center;border-color:#ccc;color:#252525}
+ #toast{bottom:16px;width:calc(100vw - 24px);font-size:14px;justify-content:space-between}#toast button{min-height:40px;padding:0 6px}
+ body.typing .projects,body.typing .bar .seg,body.typing #hint,body.typing .tabs{display:none}
+ body.typing .view{flex-basis:38%;padding:0}
+ body.typing .stage canvas{position:absolute;left:0;width:100cqw;top:clamp(100cqh - 100cqw/var(--ar),50cqh - var(--f,.5)*100cqw/var(--ar),0px)}
 }
 </style>
 </head>
@@ -97,7 +116,7 @@ canvas.post{box-shadow:0 2px 12px rgba(0,0,0,.12)}
 <aside class="projects">
   <header><h1>美食推薦卡</h1><button class="dark" id="new">＋ 新增卡片</button></header>
   <div id="sampleBox"></div><div id="list"></div>
-  <div class="actions"><button class="dark" id="jsonOut">匯出 JSON</button><button class="dark" id="jsonIn">匯入 JSON</button><input type="file" id="jsonFile" accept=".json,application/json" hidden></div>
+  <div class="actions" id="actions"><button class="dark" id="jsonOut">匯出 JSON</button><button class="dark" id="jsonIn">匯入 JSON</button><input type="file" id="jsonFile" accept=".json,application/json" hidden></div>
 </aside>
 
 <section class="side">
@@ -156,6 +175,7 @@ canvas.post{box-shadow:0 2px 12px rgba(0,0,0,.12)}
       <button class="pri" data-out="jpg">下載 JPG</button><button class="pri" data-out="png">下載 PNG</button>
     </div>
     <div class="sec"><h2>只要卡片</h2><button class="pri" data-out="card">下載去背 PNG（2062 × 2749）</button><p class="note">圓角外透明，不含傾斜和落影，可以直接拖進 Illustrator。</p></div>
+    <div class="sec" id="backup" hidden><h2>備份</h2></div>
   </div>
 </section>
 
@@ -335,6 +355,8 @@ const blank=()=>({...TOP,photo:null,zoom:100,px:0,py:0,score:8,diaMode:'floor',n
 const SAMPLE_P={id:'sample',d:{topOn:false,photo:null,zoom:104.05,px:19.9,py:-.86,score:8,diaMode:'floor',name:'純平洋食',type:'洋食屋',addr:'北海道上川郡美瑛町本町 4 丁目 4-10',author:'朱昱丞',line:'開門前一定要提前來排隊才不會久候',size:80,drop:45,angle:-3,cx:6,cy:-6}};
 const cur=()=>S.cur==='sample'?SAMPLE_P:S.projects.find(p=>p.id===S.cur);
 const locked=()=>S.cur==='sample';
+const TOUCH=matchMedia('(pointer:coarse)').matches;
+const CAN_SHARE=TOUCH&&!window.claude?.use&&!!navigator.canShare?.({files:[new File(['x'],'x.png',{type:'image/png'})]});
 const DB=new Promise(r=>{try{const q=indexedDB.open('patroni-food-card',1);q.onupgradeneeded=()=>q.result.createObjectStore('kv');q.onsuccess=()=>r(q.result);q.onerror=()=>r(null);}catch{r(null);}});
 async function dbGet(k){const db=await DB;if(!db)return;return new Promise(r=>{const q=db.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>r(q.result);q.onerror=()=>r();});}
 async function dbPut(k,v){const db=await DB;if(!db)return;return new Promise(r=>{try{const t=db.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=()=>r();t.onerror=t.onabort=()=>{toast('瀏覽器空間不足，這次變更沒有存到。先匯出 JSON 備份。');r();};}catch{r();}});}
@@ -425,18 +447,18 @@ function list(){
   $('#sampleBox').replaceChildren(row(SAMPLE_P,SAMPLE_P.d.name,true));
   $('#list').replaceChildren(...S.projects.map(p=>row(p,p.d.name.trim()||'未命名卡片')));
 }
-function thumb(sel,blob,msg){const el=$(sel);el.replaceChildren();if(blob){const i=new Image(),u=URL.createObjectURL(blob);i.onload=()=>URL.revokeObjectURL(u);i.src=u;i.alt='';el.append(i);}el.append(blob?'點一下或拖進來更換':msg);}
+function thumb(sel,blob,msg){const el=$(sel);el.replaceChildren();if(blob){const i=new Image(),u=URL.createObjectURL(blob);i.onload=()=>URL.revokeObjectURL(u);i.src=u;i.alt='';el.append(i);}el.append(blob?(TOUCH?'點一下更換':'點一下或拖進來更換'):msg);}
 function open(id,quiet){
   S.cur=id;const lock=locked();$$('[data-edit]').forEach(e=>e.disabled=lock);$$('[data-lock]').forEach(e=>e.hidden=!lock);
-  $('#cv').style.cursor=lock?'default':'';hint();list();sync();thumb('#photoInfo',cur().d.photo,'點一下選照片，或直接拖進來、貼上');render();if(!quiet)save();}
+  $('#cv').style.cursor=lock?'default':'';hint();list();sync();thumb('#photoInfo',cur().d.photo,TOUCH?'點一下選照片':'點一下選照片，或直接拖進來、貼上');render();if(!quiet)save();}
 function add(d){const p={id:uid(),d};S.projects.unshift(p);open(p.id);}
 function del(p){const i=S.projects.indexOf(p),was=S.cur;S.projects.splice(i,1);
   if(was===p.id)open((S.projects[Math.min(i,S.projects.length-1)]||SAMPLE_P).id);else{list();save();}
   toast('已刪除「'+(p.d.name.trim()||'未命名卡片')+'」',()=>{saved.delete(p.id);S.projects.splice(Math.min(i,S.projects.length),0,p);open(p.id);});}
-let toastT;function toast(m,undo){const t=$('#toast');t.firstElementChild.textContent=m;const b=t.lastElementChild;b.hidden=!undo;b.onclick=()=>{t.hidden=true;undo();};t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,6000);}
+let toastT;function toast(m,undo,label='復原'){const t=$('#toast');t.firstElementChild.textContent=m;const b=t.lastElementChild;b.hidden=!undo;b.textContent=label;b.onclick=()=>{t.hidden=true;undo();};t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,6000);}
 function setTab(n){tab=n;$$('[data-tab]').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===n));$$('[data-pane]').forEach(e=>e.hidden=e.dataset.pane!==n);if(n==='place'&&view!=='post')setView('post');}
 function setView(v){view=v;$$('[data-view]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.view===v));hint();render();}
-function hint(){$('#hint').textContent=locked()?'範例（不能修改）':view==='post'?'拖曳可移動卡片':'拖曳可移動照片';}
+function hint(){$('#hint').textContent=locked()?'範例（不能修改）':view==='post'?'拖曳可移動卡片'+(TOUCH?'、雙指縮放':''):'拖曳可移動照片'+(TOUCH?'、雙指縮放':'');}
 
 document.addEventListener('input',e=>{
   const el=e.target,k=el.dataset?.k;if(!k||locked())return;const d=cur().d;
@@ -460,7 +482,7 @@ $$('[data-copy]').forEach(b=>b.onclick=()=>fresher({...SAMPLE_P.d,...place()}));
 $('#shuffle').onclick=()=>{Object.assign(cur().d,place());sync();render();save();};
 function swapBg(fn,msg){const o={bg:S.bg,bgMode:S.bgMode,bgColor:S.bgColor};fn();applyBg();save();if(o.bgMode==='custom')toast(msg,()=>{Object.assign(S,o);saved.delete('bg');$('#bgColor').value=S.bgColor;applyBg();save();});}
 $('#bgColor').oninput=e=>{const c=e.target.value;if(S.bgMode==='none'){S.bgColor=c;render();save();}else swapBg(()=>{S.bgMode='none';S.bg=null;S.bgColor=c;},'已改成只用底色');};
-const BGMSG='目前只用底色，點一下或拖進來放底圖';
+const BGMSG=TOUCH?'目前只用底色，點一下放底圖':'目前只用底色，點一下或拖進來放底圖';
 async function applyBg(){
   const b=S.bgMode==='custom'?S.bg:S.bgMode==='default'?fromURL(BG_DEFAULT):null;
   bgImg=b?await decode(b).catch(()=>null):null;thumb('#bgInfo',b,BGMSG);render();
@@ -482,14 +504,23 @@ document.addEventListener('dragover',e=>e.preventDefault());
 document.addEventListener('drop',e=>{e.preventDefault();$$('.drop').forEach(b=>b.classList.remove('over'));setPhoto(e.dataTransfer.files[0]);});
 document.addEventListener('paste',e=>{if(e.target.matches?.('input[type=text],input[type=number],textarea')&&e.clipboardData.types.includes('text/plain'))return;
   const f=[...e.clipboardData.files].find(f=>f.type.startsWith('image/'));if(f){e.preventDefault();setPhoto(f);}});
-{const cv=$('#cv');let g=null;
- cv.onpointerdown=e=>{if(locked()||!e.isPrimary||(view==='card'&&!cur().d.photo))return;cv.setPointerCapture(e.pointerId);const d=cur().d;g={x:e.clientX,y:e.clientY,a:view==='post'?d.cx:d.px,b:view==='post'?d.cy:d.py};};
- cv.onpointermove=e=>{if(!g)return;const d=cur().d,k=(view==='post'?PW:CW)/cv.clientWidth,x=Math.round(g.a+(e.clientX-g.x)*k),y=Math.round(g.b+(e.clientY-g.y)*k);
-  if(view==='post'){d.cx=Math.max(-300,Math.min(300,x));d.cy=Math.max(-300,Math.min(300,y));}else{d.px=x;d.py=y;clampPhoto(d,imgs.get(S.cur));}sync();render();};
- cv.onpointerup=cv.onpointercancel=()=>{if(g){g=null;save();}};}
+{const cv=$('#cv'),pts=new Map();let g=null; // 一指移動、兩指縮放
+ const mid=()=>{const a=[...pts.values()];return{x:a.reduce((s,p)=>s+p.x,0)/a.length,y:a.reduce((s,p)=>s+p.y,0)/a.length,len:a.length>1?Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y):0};};
+ const grab=()=>{const d=cur().d,post=view==='post';g={...mid(),post,a:post?d.cx:d.px,b:post?d.cy:d.py,z:post?d.size:d.zoom};};
+ cv.onpointerdown=e=>{if(locked()||pts.size>1||(view==='card'&&!cur().d.photo))return;cv.setPointerCapture(e.pointerId);pts.set(e.pointerId,{x:e.clientX,y:e.clientY});grab();};
+ cv.onpointermove=e=>{if(!g||!pts.has(e.pointerId))return;pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  const d=cur().d,m=mid(),k=(g.post?PW:CW)/cv.clientWidth,x=Math.round(g.a+(m.x-g.x)*k),y=Math.round(g.b+(m.y-g.y)*k),q=g.len?m.len/g.len:1;
+  if(g.post){d.cx=fix('cx',x);d.cy=fix('cy',y);if(q!==1)d.size=Math.round(fix('size',g.z*q)*2)/2;}
+  else{if(q!==1)d.zoom=Math.round(fix('zoom',g.z*q)*2)/2;d.px=x;d.py=y;clampPhoto(d,imgs.get(S.cur));}
+  sync();render();};
+ cv.onpointerup=cv.onpointercancel=e=>{if(!pts.delete(e.pointerId))return;if(pts.size)grab();else{g=null;save();}};}
 
 /* ===== 產出 ===== */
 async function download(blob,filename){
+  if(CAN_SHARE&&blob.type.startsWith('image/')){ // 手機走系統分享，才能直接存進相簿
+    const files=[new File([blob],filename,{type:blob.type})],go=()=>navigator.share({files});
+    try{await go();}catch(e){if(e.name!=='AbortError')toast('圖片準備好了',()=>go().catch(()=>{}),'儲存或分享');}
+    return;}
   if(window.claude?.use){const dl=await window.claude.use('downloads');if(!dl){toast('這裡不能下載，請到作品本身的頁面開啟。');return;}
     try{await dl.save({filename,data:blob});}catch{toast('沒有下載，可以再按一次。');}return;}
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),9000);
@@ -516,6 +547,20 @@ $('#jsonFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if
   else if(j.bgMode==='none'&&S.bgMode==='default'&&/^#[0-9a-f]{6}$/i.test(j.bgColor)){S.bgMode='none';S.bgColor=j.bgColor;$('#bgColor').value=j.bgColor;await applyBg();}
   open(add[0].id);toast(`已加入 ${add.length} 張卡片`);
  }catch{toast('這不是美食推薦卡的 JSON。');}};
+
+/* ===== 手機 ===== */
+const PHONE=matchMedia('(max-width:700px)');
+function dock(){const b=$('#backup');b.hidden=!PHONE.matches;(PHONE.matches?b:$('.projects')).append($('#actions'));if(!PHONE.matches)document.body.classList.remove('typing');}
+PHONE.addEventListener('change',dock);dock();
+{ // 鍵盤彈出時，整個版面縮到看得到的高度
+  const vv=window.visualViewport,fit=()=>{const s=document.documentElement.style;if(vv&&vv.scale>1.05)return;s.setProperty('--vh',(vv?vv.height:innerHeight)+'px');s.setProperty('--vt',(vv?vv.offsetTop:0)+'px');};
+  vv?.addEventListener('resize',()=>{fit();if(document.body.classList.contains('typing'))document.activeElement.scrollIntoView({block:'center'});});vv?.addEventListener('scroll',fit);addEventListener('resize',fit);fit();
+  const F={score:.15,name:.17,type:.17,author:.76,line:.8,addr:.84};let off;
+  document.addEventListener('focusin',e=>{const f=F[e.target.id];if(!PHONE.matches||!f)return;clearTimeout(off);
+    document.body.classList.add('typing');$('.stage').style.setProperty('--f',f);setTimeout(()=>e.target.scrollIntoView({block:'center'}),60);});
+  document.addEventListener('focusout',()=>{clearTimeout(off);off=setTimeout(()=>{if(!F[document.activeElement?.id])document.body.classList.remove('typing');},250);}); // 晚一點收，不然收起鍵盤那一下會點歪
+}
+if(CAN_SHARE)$$('[data-out]').forEach(b=>b.textContent=b.textContent.replace('下載','儲存'));
 
 /* ===== 啟動 ===== */
 (async()=>{
