@@ -215,7 +215,7 @@ function clampPhoto(d,img){if(!img)return;const [x,y]=panRoom(d,img),lim=(v,m)=>
 // 推薦句排版：可手動換行；自動換行不拆詞、標點不放行首；最多 3 行，再長才縮字
 const LINE_W=629.5,WORDS=window.Intl?.Segmenter?new Intl.Segmenter('zh-Hant',{granularity:'word'}):null;
 function layoutLine(c,raw){
-  const paras=raw.split(/\n/).map(s=>s.trim()).filter(Boolean);
+  const paras=raw.split(/\n/).map(s=>s.trim()).filter(Boolean); // 只去頭尾空格，中間的照打的顯示
   if(!paras.length)return{lines:[],size:40,lh:52};
   const set=z=>{c.font=`900 ${z}px ${SANS}`;},w=s=>c.measureText(s).width;
   set(40);
@@ -223,7 +223,7 @@ function layoutLine(c,raw){
   const near=Math.max(0,...paras.map(w).filter(x=>x<=LINE_W*1.04)),z0=40*Math.min(1,LINE_W/(near||1)*.9999),most=Math.max(3,paras.length); // 手動分行就照使用者的行數
   const units=s=>{const o=[];for(const u of WORDS?[...WORDS.segment(s)].map(x=>x.segment):s.match(/[\x21-\x7e]+|./gu)){
     if(o.length&&(/^[、，。．！？：；）」』】》〉…～,.!?:;)\]%]/.test(u)||/[（「『【《〈([]$/.test(o[o.length-1])))o[o.length-1]+=u;else o.push(u);}return o;};
-  const wrap=(us,max)=>{const o=[];let a='';for(const u0 of us)for(const u of w(u0)>max?[...u0]:[u0]){if(a&&w((a+u).trimEnd())>max){o.push(a.trim());a=u.trimStart();}else a+=u;}if(a.trim())o.push(a.trim());return o;};
+  const wrap=(us,max)=>{const o=[];let a='';for(const u0 of us)for(const u of w(u0)>max?[...u0]:[u0]){if(a&&w((a+u).trimEnd())>max){o.push(a.trimEnd());a=u.trimStart();}else a+=u;}if(a.trim())o.push(a.trimEnd());return o;};
   for(let z=z0;;z-=2){
     set(z);const lines=[];
     for(const p of paras){const us=units(p);let ls=wrap(us,LINE_W);
@@ -302,7 +302,7 @@ function drawCard(d,img,s,forExport){
     c.fillStyle='#fff';L.lines.forEach((s,i)=>text(s,119.187,1137.6+14.5*L.size/40-up+i*L.lh,L.size,900));}
   // OOO的美食筆記：字級、左緣跟餐廳名一致（原稿 29.3px），底線等比放大
   if(d.author.trim()){c.fillStyle='#f8b500';
-    const t=d.author.trim()+'的美食筆記',f=width(t,43.732,900),q=Math.min(1,668/f);if(q<1)fit.push('筆記名稱');
+    const t=d.author.trimStart()+'的美食筆記',f=width(t,43.732,900),q=Math.min(1,668/f);if(q<1)fit.push('筆記名稱');
     c.save();c.translate(79.822,1076.532-up);c.scale(q,q);text(t,0,0,43.732,900);c.fillRect(0,4.43,f,2.1);c.restore();}
   // 圖釘＋地址：右緣固定
   if(d.addr.trim()){
